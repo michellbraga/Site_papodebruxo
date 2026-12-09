@@ -1,0 +1,29 @@
+{
+  "siteUrl": "https://www.papodebruxo.com/",
+  "brand": "Papo de Bruxo",
+  "person": "Fabrício Caboclo",
+  "whatsappNumber": "5592994880185",
+  "whatsappDisplay": "(92) 99488-0185",
+  "email": "papodebruxo@gmail.com",
+  "social": {
+    "instagram": "https://www.instagram.com/papodebruxooficial/",
+    "tiktok": "https://www.tiktok.com/@papodebruxooficial",
+    "youtube": "https://www.youtube.com/channel/UCnSdcApxHoCqf4s5r4Upo4g",
+    "youtubeVideoId": "i7usjMF3u8g"
+  },
+  "messages": {
+    "hero": "Olá! Encontrei o site Papo de Bruxo e gostaria de saber como funciona o atendimento.",
+    "header": "Olá! Acessei o site Papo de Bruxo e gostaria de agendar uma conversa.",
+    "sobre": "Olá, Fabrício! Li sobre a sua trajetória no site e gostaria de conversar sobre um atendimento.",
+    "tarot": "Olá! Gostaria de obter informações sobre uma consulta de Tarô.",
+    "magia": "Olá! Gostaria de informações sobre magias e rituais.",
+    "cursos": "Olá! Gostaria de saber mais sobre os cursos e mentorias de bruxaria.",
+    "kabbalah": "Olá! Gostaria de saber mais sobre o trabalho relacionado à Kabbalah.",
+    "reiki": "Olá! Gostaria de receber informações sobre o atendimento de Reiki.",
+    "video": "Olá! Conheci o trabalho pelo conteúdo do YouTube e gostaria de saber mais.",
+    "depoimentos": "Olá! Vi os depoimentos no site e gostaria de tirar algumas dúvidas sobre o atendimento.",
+    "local": "Olá! Gostaria de informações sobre modalidade e disponibilidade de atendimento.",
+    "faq": "Olá! Li as perguntas frequentes no site e gostaria de conversar sobre o atendimento.",
+    "footer": "Olá! Acessei o site Papo de Bruxo e gostaria de conversar sobre os atendimentos."
+  }
+}
