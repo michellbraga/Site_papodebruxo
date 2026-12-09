@@ -1,4 +1,4 @@
-﻿name: Deploy site to GitHub Pages
+name: Deploy site to GitHub Pages
 
 on:
   push:
@@ -27,17 +27,15 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Prepare site files
+        run: |
+          mkdir _site
+          cp index.html 404.html robots.txt sitemap.xml _site/
+          cp -R css js assets _site/
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
         with:
-          path: |
-            index.html
-            404.html
-            robots.txt
-            sitemap.xml
-            css
-            js
-            assets
+          path: _site
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
