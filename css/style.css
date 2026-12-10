@@ -279,3 +279,8 @@ html.js .gallery figure{opacity:0;scale:1.05;transition:opacity 1s var(--ease),s
 html.js .gallery.in figure{opacity:1;scale:1}
 @media (prefers-reduced-motion:reduce){html.js .gallery figure{opacity:1!important;scale:1!important}}
 .panel-reiki .mandala{opacity:.5}
+
+.smoke-after{position:fixed;inset:0;z-index:60;pointer-events:none;display:none;background:url("../assets/img/fumaca-final.jpg") center/cover no-repeat;opacity:0}
+html.has-intro .smoke-after{display:block}
+html.has-intro.intro-reveal .smoke-after{animation:smoke-out 3.6s ease-out forwards}
+@keyframes smoke-out{0%{opacity:.5;transform:scale(1);filter:blur(2px)}100%{opacity:0;transform:scale(1.12);filter:blur(10px)}}

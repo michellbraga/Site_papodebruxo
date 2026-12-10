@@ -22,7 +22,7 @@
 
   /* ===== Abertura em vídeo ===== */
   var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip');
-  var DISSOLVE_MS=2600, finished=false, dissolving=false, raf=0;
+  var DISSOLVE_AT=5.5, DISSOLVE_MS=3000, finished=false, dissolving=false, raf=0;
   function finishIntro(){
     if(finished) return; finished=true;
     if(raf){ cancelAnimationFrame(raf); raf=0; }
@@ -35,7 +35,6 @@
     function startDissolve(){
       if(finished||dissolving) return;
       dissolving=true;
-      try{ vid.pause(); }catch(e){}
       var canvas=d.getElementById('introSmoke');
       try{
         if(!canvas) throw new Error('Canvas de fumaça indisponível');
@@ -43,7 +42,6 @@
         canvas.width=W; canvas.height=H;
         var ctx=canvas.getContext('2d',{willReadFrequently:true});
         if(!ctx) throw new Error('Contexto de canvas indisponível');
-        ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
         var vw=vid.videoWidth||720, vh=vid.videoHeight||1280, drawX=0, drawY=0, drawW=W, drawH=H;
         if(innerWidth<innerHeight){
           var cover=Math.max(W/vw,H/vh);
@@ -51,25 +49,24 @@
         } else {
           drawW=H*9/16; drawX=(W-drawW)/2;
         }
+        ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
         ctx.drawImage(vid,drawX,drawY,drawW,drawH);
-        var frame=ctx.getImageData(0,0,W,H), pixels=frame.data, lum=new Float32Array(W*H), edge=new Float32Array(W*H);
-        for(var y=0;y<H;y++) for(var x=0;x<W;x++){
-          var i=(y*W+x)*4, n=y*W+x;
-          lum[n]=Math.min(1,(.3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2])/95);
-          edge[n]=1;
-          if(innerWidth>=innerHeight){
-            var px=x-drawX, fade=Math.max(1,drawW*.22);
-            edge[n]=Math.max(0,Math.min(1,px/fade,(drawW-px)/fade));
-          }
-        }
+        ctx.getImageData(0,0,W,H);
         intro.classList.add('dissolving');
         var started=performance.now();
         function dissolve(now){
           if(finished) return;
           var p=Math.min(1,(now-started)/DISSOLVE_MS), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-          for(var n=0;n<lum.length;n++){
-            var alpha=Math.max(0,Math.min(1,1.7-2.35*e+1.25*(lum[n]-.5)));
-            pixels[n*4+3]=Math.round(255*alpha*edge[n]);
+          ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
+          ctx.drawImage(vid,drawX,drawY,drawW,drawH);
+          var frame=ctx.getImageData(0,0,W,H), pixels=frame.data;
+          for(var y=0;y<H;y++) for(var x=0;x<W;x++){
+            var i=(y*W+x)*4, lum=Math.min(1,(.3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2])/95), edge=1;
+            if(innerWidth>=innerHeight){
+              var px=x-drawX, fade=Math.max(1,drawW*.22);
+              edge=Math.max(0,Math.min(1,px/fade,(drawW-px)/fade));
+            }
+            pixels[i+3]=Math.round(255*Math.max(0,Math.min(1,1.7-2.35*e+1.25*(lum-.5)))*edge);
           }
           ctx.putImageData(frame,0,0);
           if(p>.12) root.classList.add('intro-reveal');
@@ -86,7 +83,7 @@
     }
     function watch(){
       if(finished||dissolving) return;
-      if(vid.ended||(vid.duration&&vid.currentTime>=vid.duration-.04)){ startDissolve(); return; }
+      if(vid.ended||vid.currentTime>=DISSOLVE_AT){ startDissolve(); return; }
       raf=requestAnimationFrame(watch);
     }
     vid.addEventListener('ended',startDissolve);
