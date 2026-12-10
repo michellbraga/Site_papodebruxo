@@ -22,37 +22,83 @@
 
   /* ===== Abertura em vídeo ===== */
   var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip');
-  var REVEAL_START=4.2, finished=false;
-  function revealHome(){ root.classList.add('intro-reveal'); }
+  var DISSOLVE_MS=2600, finished=false, dissolving=false, raf=0;
   function finishIntro(){
     if(finished) return; finished=true;
+    if(raf){ cancelAnimationFrame(raf); raf=0; }
     root.classList.add('intro-reveal','intro-over');
     if(intro){ intro.classList.add('done'); }
     try{ sessionStorage.setItem('pdb-intro','1'); }catch(e){}
     if(vid){ try{ vid.pause(); }catch(e){} }
   }
   if(intro && vid && root.classList.contains('has-intro')){
-    var raf=0;
-    var step=function(){
-      var t=vid.currentTime, dur=vid.duration||6;
-      if(t>=REVEAL_START){
-        revealHome();
-        var p=Math.min(1,(t-REVEAL_START)/Math.max(.4,dur-REVEAL_START-.05));
-        intro.classList.add('revealing');
-        intro.style.setProperty('--p',p.toFixed(3));
+    function startDissolve(){
+      if(finished||dissolving) return;
+      dissolving=true;
+      try{ vid.pause(); }catch(e){}
+      var canvas=d.getElementById('introSmoke');
+      try{
+        if(!canvas) throw new Error('Canvas de fumaça indisponível');
+        var W=Math.max(60,Math.ceil(innerWidth/4)), H=Math.max(60,Math.ceil(innerHeight/4));
+        canvas.width=W; canvas.height=H;
+        var ctx=canvas.getContext('2d',{willReadFrequently:true});
+        if(!ctx) throw new Error('Contexto de canvas indisponível');
+        ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
+        var vw=vid.videoWidth||720, vh=vid.videoHeight||1280, drawX=0, drawY=0, drawW=W, drawH=H;
+        if(innerWidth<innerHeight){
+          var cover=Math.max(W/vw,H/vh);
+          drawW=vw*cover; drawH=vh*cover; drawX=(W-drawW)/2; drawY=(H-drawH)/2;
+        } else {
+          drawW=H*9/16; drawX=(W-drawW)/2;
+        }
+        ctx.drawImage(vid,drawX,drawY,drawW,drawH);
+        var frame=ctx.getImageData(0,0,W,H), pixels=frame.data, lum=new Float32Array(W*H), edge=new Float32Array(W*H);
+        for(var y=0;y<H;y++) for(var x=0;x<W;x++){
+          var i=(y*W+x)*4, n=y*W+x;
+          lum[n]=Math.min(1,(.3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2])/95);
+          edge[n]=1;
+          if(innerWidth>=innerHeight){
+            var px=x-drawX, fade=Math.max(1,drawW*.22);
+            edge[n]=Math.max(0,Math.min(1,px/fade,(drawW-px)/fade));
+          }
+        }
+        intro.classList.add('dissolving');
+        var started=performance.now();
+        function dissolve(now){
+          if(finished) return;
+          var p=Math.min(1,(now-started)/DISSOLVE_MS), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+          for(var n=0;n<lum.length;n++){
+            var alpha=Math.max(0,Math.min(1,1.7-2.35*e+1.25*(lum[n]-.5)));
+            pixels[n*4+3]=Math.round(255*alpha*edge[n]);
+          }
+          ctx.putImageData(frame,0,0);
+          if(p>.12) root.classList.add('intro-reveal');
+          if(p>=1){ finishIntro(); return; }
+          raf=requestAnimationFrame(dissolve);
+        }
+        raf=requestAnimationFrame(dissolve);
+      }catch(e){
+        root.classList.add('intro-reveal');
+        intro.style.transition='opacity '+DISSOLVE_MS+'ms ease-in-out';
+        intro.style.opacity='0';
+        setTimeout(finishIntro,DISSOLVE_MS);
       }
-      if(!vid.ended && !finished) raf=requestAnimationFrame(step);
-    };
-    vid.addEventListener('ended',finishIntro);
+    }
+    function watch(){
+      if(finished||dissolving) return;
+      if(vid.ended||(vid.duration&&vid.currentTime>=vid.duration-.04)){ startDissolve(); return; }
+      raf=requestAnimationFrame(watch);
+    }
+    vid.addEventListener('ended',startDissolve);
     vid.addEventListener('error',finishIntro);
     skip.addEventListener('click',function(){ cancelAnimationFrame(raf); finishIntro(); });
     d.addEventListener('keydown',function(e){ if(e.key==='Escape') finishIntro(); });
     var pr=vid.play();
     if(pr && pr.then){
-      pr.then(function(){ raf=requestAnimationFrame(step); }).catch(finishIntro);
-    } else { raf=requestAnimationFrame(step); }
+      pr.then(function(){ raf=requestAnimationFrame(watch); }).catch(finishIntro);
+    } else { raf=requestAnimationFrame(watch); }
     /* segurança: nunca prender o visitante na abertura */
-    setTimeout(finishIntro,9000);
+    setTimeout(finishIntro,15000);
   } else {
     root.classList.add('intro-reveal','intro-over');
   }
