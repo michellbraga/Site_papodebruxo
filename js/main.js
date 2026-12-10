@@ -22,7 +22,7 @@
 
   /* ===== Abertura em vídeo ===== */
   var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip');
-  var DISSOLVE_AT=5.5, DISSOLVE_MS=3000, finished=false, dissolving=false, raf=0;
+  var DISSOLVE_AT=7.2, DISSOLVE_MS=3000, finished=false, dissolving=false, raf=0;
   function finishIntro(){
     if(finished) return; finished=true;
     if(raf){ cancelAnimationFrame(raf); raf=0; }
