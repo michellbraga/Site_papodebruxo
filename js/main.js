@@ -22,7 +22,8 @@
 
   /* ===== Abertura em vídeo ===== */
   var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip');
-  var DISSOLVE_AT=7.2, DISSOLVE_MS=3000, finished=false, dissolving=false, raf=0;
+  var isDesktop=innerWidth >= 900 && innerWidth > innerHeight;
+  var DISSOLVE_AT=7.2, DISSOLVE_MS=isDesktop ? 1000 : 3000, finished=false, dissolving=false, raf=0;
   function finishIntro(){
     if(finished) return; finished=true;
     if(raf){ cancelAnimationFrame(raf); raf=0; }
@@ -32,6 +33,12 @@
     if(vid){ try{ vid.pause(); }catch(e){} }
   }
   if(intro && vid && root.classList.contains('has-intro')){
+    vid.src=isDesktop ? 'assets/video/abertura-desktop.mp4' : 'assets/video/abertura.mp4';
+    if(isDesktop){
+      root.classList.add('intro-desktop');
+      intro.classList.add('is-desktop');
+      vid.removeAttribute('poster');
+    }
     function startDissolve(){
       if(finished||dissolving) return;
       dissolving=true;
@@ -43,7 +50,10 @@
         var ctx=canvas.getContext('2d',{willReadFrequently:true});
         if(!ctx) throw new Error('Contexto de canvas indisponível');
         var vw=vid.videoWidth||720, vh=vid.videoHeight||1280, drawX=0, drawY=0, drawW=W, drawH=H;
-        if(innerWidth<innerHeight){
+        if(isDesktop){
+          var cover=Math.max(W/vw,H/vh);
+          drawW=vw*cover; drawH=vh*cover; drawX=(W-drawW)/2; drawY=(H-drawH)/2;
+        } else if(innerWidth<innerHeight){
           var cover=Math.max(W/vw,H/vh);
           drawW=vw*cover; drawH=vh*cover; drawX=(W-drawW)/2; drawY=(H-drawH)/2;
         } else {
@@ -62,14 +72,14 @@
           var frame=ctx.getImageData(0,0,W,H), pixels=frame.data;
           for(var y=0;y<H;y++) for(var x=0;x<W;x++){
             var i=(y*W+x)*4, lum=Math.min(1,(.3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2])/95), edge=1;
-            if(innerWidth>=innerHeight){
+            if(!isDesktop && innerWidth>=innerHeight){
               var px=x-drawX, fade=Math.max(1,drawW*.22);
               edge=Math.max(0,Math.min(1,px/fade,(drawW-px)/fade));
             }
             pixels[i+3]=Math.round(255*Math.max(0,Math.min(1,1.7-2.35*e+1.25*(lum-.5)))*edge);
           }
           ctx.putImageData(frame,0,0);
-          if(p>.12) root.classList.add('intro-reveal');
+          if(isDesktop ? p>0 : p>.12) root.classList.add('intro-reveal');
           if(p>=1){ finishIntro(); return; }
           raf=requestAnimationFrame(dissolve);
         }
@@ -83,7 +93,8 @@
     }
     function watch(){
       if(finished||dissolving) return;
-      if(vid.ended||vid.currentTime>=DISSOLVE_AT){ startDissolve(); return; }
+      var at=isDesktop ? (vid.duration || 1e9) - 1.0 : DISSOLVE_AT;
+      if(vid.ended||vid.currentTime>=at){ startDissolve(); return; }
       raf=requestAnimationFrame(watch);
     }
     vid.addEventListener('ended',startDissolve);
