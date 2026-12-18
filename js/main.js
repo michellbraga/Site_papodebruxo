@@ -33,11 +33,18 @@
     if(vid){ try{ vid.pause(); }catch(e){} }
   }
   if(intro && vid && root.classList.contains('has-intro')){
-    vid.src=isDesktop ? 'assets/video/abertura-desktop.mp4' : 'assets/video/abertura.mp4';
+    vid.src=isDesktop ? 'assets/video/abertura-desktop.mp4' : 'assets/video/abertura mobile.mp4';
     if(isDesktop){
       root.classList.add('intro-desktop');
       intro.classList.add('is-desktop');
       vid.removeAttribute('poster');
+    }
+    function finishDesktopIntro(){
+      if(finished||dissolving) return;
+      dissolving=true;
+      root.classList.add('intro-reveal');
+      intro.classList.add('desktop-complete');
+      setTimeout(finishIntro,1000);
     }
     function startDissolve(){
       if(finished||dissolving) return;
@@ -93,11 +100,15 @@
     }
     function watch(){
       if(finished||dissolving) return;
-      var at=isDesktop ? (vid.duration || 1e9) - 1.0 : DISSOLVE_AT;
-      if(vid.ended||vid.currentTime>=at){ startDissolve(); return; }
+      if(isDesktop){
+        if(vid.ended){ finishDesktopIntro(); return; }
+        raf=requestAnimationFrame(watch);
+        return;
+      }
+      if(vid.ended||vid.currentTime>=DISSOLVE_AT){ startDissolve(); return; }
       raf=requestAnimationFrame(watch);
     }
-    vid.addEventListener('ended',startDissolve);
+    vid.addEventListener('ended',isDesktop ? finishDesktopIntro : startDissolve);
     vid.addEventListener('error',finishIntro);
     skip.addEventListener('click',function(){ cancelAnimationFrame(raf); finishIntro(); });
     d.addEventListener('keydown',function(e){ if(e.key==='Escape') finishIntro(); });

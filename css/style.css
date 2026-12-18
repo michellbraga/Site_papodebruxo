@@ -286,3 +286,5 @@ html.has-intro.intro-reveal .smoke-after{animation:smoke-out 3.6s ease-out forwa
 @keyframes smoke-out{0%{opacity:.5;transform:scale(1);filter:blur(2px)}100%{opacity:0;transform:scale(1.12);filter:blur(10px)}}
 .intro.is-desktop video{object-fit:cover;width:100%;height:100%;left:0;translate:none;aspect-ratio:auto;-webkit-mask-image:none;mask-image:none}
 html.intro-desktop .smoke-after{display:none!important}
+.intro.is-desktop.desktop-complete{opacity:0;pointer-events:none;transition:opacity 1s ease-out}
+html.intro-desktop.intro-reveal .hero .rv{opacity:1!important;translate:0 0!important}
