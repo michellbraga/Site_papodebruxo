@@ -21,108 +21,85 @@
   });
 
   /* ===== Abertura em vídeo ===== */
-  var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip');
-  var isDesktop=innerWidth >= 900 && innerWidth > innerHeight;
-  var DISSOLVE_AT=7.2, DISSOLVE_MS=isDesktop ? 1000 : 3000, finished=false, dissolving=false, raf=0;
+  /* 1) O vídeo toca inteiro, sem nenhum efeito por cima: o nome "PAPO DE BRUXO" aparece completo.
+     2) Só no FINAL (a partir de DISSOLVE_AT = 7,2 s do vídeo de 8 s, quando a fumaça densa já cobriu o nome) a fumaça do próprio
+        vídeo começa a ficar menos densa (dissolve por luminosidade, usando os quadros ao vivo).
+     3) O hero surge por trás dessa fumaça e um resto de fumaça (.smoke-after) se dissipa sobre ele,
+        para vídeo e hero parecerem uma coisa só. */
+  var intro=d.getElementById('intro'), vid=d.getElementById('introVideo'), skip=d.getElementById('introSkip'), cv=d.getElementById('introSmoke');
+  var isDesktop = innerWidth>=900 && innerWidth>innerHeight;      /* desktop = paisagem e largura >= 900 px */
+  var DISSOLVE_BEFORE_END = isDesktop ? 1.0 : 0.8;                  /* a fumaça começa a afinar X s antes do fim do vídeo */
+  var DISSOLVE_MS = isDesktop ? 1000 : 3000, REVEAL_AT = isDesktop ? 0 : .12;
+  var finished=false, dissolving=false, raf=0;
+  function dissolveAt(){ return (vid.duration||8) - DISSOLVE_BEFORE_END; }
   function finishIntro(){
-    if(finished) return; finished=true;
-    if(raf){ cancelAnimationFrame(raf); raf=0; }
+    if(finished) return; finished=true; cancelAnimationFrame(raf);
     root.classList.add('intro-reveal','intro-over');
     if(intro){ intro.classList.add('done'); }
     try{ sessionStorage.setItem('pdb-intro','1'); }catch(e){}
     if(vid){ try{ vid.pause(); }catch(e){} }
   }
-  if(intro && vid && root.classList.contains('has-intro')){
-    vid.src=isDesktop ? 'assets/video/abertura-desktop.mp4' : 'assets/video/abertura mobile.mp4';
-    if(isDesktop){
-      root.classList.add('intro-desktop');
-      intro.classList.add('is-desktop');
-      vid.removeAttribute('poster');
+  function ease(t){ return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; }
+  function startDissolve(){
+    if(dissolving||finished) return; dissolving=true;
+    var W=Math.max(60,Math.ceil(innerWidth/4)), H=Math.max(60,Math.ceil(innerHeight/4)), n=W*H;
+    var ctx, img, lum=new Float32Array(n), fx=new Float32Array(W);
+    var vw=vid.videoWidth||720, vh=vid.videoHeight||1280, land=!isDesktop && innerWidth>=innerHeight;
+    var sc=land?H/vh:Math.max(W/vw,H/vh), dw=vw*sc, dh=vh*sc, dx=(W-dw)/2, dy=(H-dh)/2;
+    for(var x=0;x<W;x++){ var u=(x-dx)/dw, f=!land?1:(u<=0||u>=1?0:Math.min(1,Math.min(u,1-u)/.22)); fx[x]=f*f*(3-2*f); }
+    try{ cv.width=W; cv.height=H; ctx=cv.getContext('2d',{willReadFrequently:true}); ctx.drawImage(vid,0,0,2,2); ctx.getImageData(0,0,1,1); }catch(err){ ctx=null; }
+    if(!ctx){ /* plano B: esmaecer a abertura inteira */
+      intro.style.transition='opacity '+DISSOLVE_MS+'ms ease'; root.classList.add('intro-reveal');
+      requestAnimationFrame(function(){ intro.style.opacity='0'; }); setTimeout(finishIntro,DISSOLVE_MS+100); return;
     }
-    function finishDesktopIntro(){
-      if(finished||dissolving) return;
-      dissolving=true;
-      root.classList.add('intro-reveal');
-      intro.classList.add('desktop-complete');
-      setTimeout(finishIntro,1000);
+    /* quadro atual do vídeo -> canvas (mesmo enquadramento do CSS) + luminosidade */
+    function grab(){
+      ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H); ctx.drawImage(vid,dx,dy,dw,dh);
+      img=ctx.getImageData(0,0,W,H); var dd=img.data;
+      for(var y=0;y<H;y++){ for(var x=0;x<W;x++){
+        var i=y*W+x, o=i*4, f=fx[x], r=dd[o], g=dd[o+1], b=dd[o+2];
+        if(f<1){ r=5+(r-5)*f; g=3+(g-3)*f; b=3+(b-3)*f; dd[o]=r; dd[o+1]=g; dd[o+2]=b; }
+        lum[i]=Math.min(1,(0.3*r+0.59*g+0.11*b)/95);
+      }}
     }
-    function startDissolve(){
-      if(finished||dissolving) return;
-      dissolving=true;
-      var canvas=d.getElementById('introSmoke');
-      try{
-        if(!canvas) throw new Error('Canvas de fumaça indisponível');
-        var W=Math.max(60,Math.ceil(innerWidth/4)), H=Math.max(60,Math.ceil(innerHeight/4));
-        canvas.width=W; canvas.height=H;
-        var ctx=canvas.getContext('2d',{willReadFrequently:true});
-        if(!ctx) throw new Error('Contexto de canvas indisponível');
-        var vw=vid.videoWidth||720, vh=vid.videoHeight||1280, drawX=0, drawY=0, drawW=W, drawH=H;
-        if(isDesktop){
-          var cover=Math.max(W/vw,H/vh);
-          drawW=vw*cover; drawH=vh*cover; drawX=(W-drawW)/2; drawY=(H-drawH)/2;
-        } else if(innerWidth<innerHeight){
-          var cover=Math.max(W/vw,H/vh);
-          drawW=vw*cover; drawH=vh*cover; drawX=(W-drawW)/2; drawY=(H-drawH)/2;
-        } else {
-          drawW=H*9/16; drawX=(W-drawW)/2;
-        }
-        ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
-        ctx.drawImage(vid,drawX,drawY,drawW,drawH);
-        ctx.getImageData(0,0,W,H);
-        intro.classList.add('dissolving');
-        var started=performance.now();
-        function dissolve(now){
-          if(finished) return;
-          var p=Math.min(1,(now-started)/DISSOLVE_MS), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-          ctx.fillStyle='rgb(5,3,3)'; ctx.fillRect(0,0,W,H);
-          ctx.drawImage(vid,drawX,drawY,drawW,drawH);
-          var frame=ctx.getImageData(0,0,W,H), pixels=frame.data;
-          for(var y=0;y<H;y++) for(var x=0;x<W;x++){
-            var i=(y*W+x)*4, lum=Math.min(1,(.3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2])/95), edge=1;
-            if(!isDesktop && innerWidth>=innerHeight){
-              var px=x-drawX, fade=Math.max(1,drawW*.22);
-              edge=Math.max(0,Math.min(1,px/fade,(drawW-px)/fade));
-            }
-            pixels[i+3]=Math.round(255*Math.max(0,Math.min(1,1.7-2.35*e+1.25*(lum-.5)))*edge);
-          }
-          ctx.putImageData(frame,0,0);
-          if(isDesktop ? p>0 : p>.12) root.classList.add('intro-reveal');
-          if(p>=1){ finishIntro(); return; }
-          raf=requestAnimationFrame(dissolve);
-        }
-        raf=requestAnimationFrame(dissolve);
-      }catch(e){
-        root.classList.add('intro-reveal');
-        intro.style.transition='opacity '+DISSOLVE_MS+'ms ease-in-out';
-        intro.style.opacity='0';
-        setTimeout(finishIntro,DISSOLVE_MS);
+    intro.classList.add('dissolving');
+    var t0=performance.now(), shown=false;
+    (function frame(now){
+      if(finished) return;
+      var p=Math.min(1,(now-t0)/DISSOLVE_MS), e=ease(p);
+      if(!shown && p>=REVEAL_AT){ shown=true; root.classList.add('intro-reveal'); }
+      grab(); var dd=img.data;
+      for(var i=0;i<n;i++){
+        /* fumaça mais densa/clara some por último; o vazio some primeiro */
+        var a=1.7-2.35*e+1.25*(lum[i]-.5);
+        dd[i*4+3]=a<=0?0:a>=1?255:(a*255)|0;
       }
-    }
-    function watch(){
+      ctx.putImageData(img,0,0);
+      if(p<1) raf=requestAnimationFrame(frame); else finishIntro();
+    })(t0);
+  }
+  if(intro && vid && cv && root.classList.contains('has-intro')){
+    if(isDesktop){ root.classList.add('intro-desktop'); intro.classList.add('is-desktop'); }
+    else { vid.setAttribute('poster','assets/img/abertura-poster.jpg'); }
+    vid.src = isDesktop ? 'assets/video/abertura-desktop.mp4' : 'assets/video/abertura-mobile.mp4';
+    var watch=function(){
       if(finished||dissolving) return;
-      if(isDesktop){
-        if(vid.ended){ finishDesktopIntro(); return; }
-        raf=requestAnimationFrame(watch);
-        return;
-      }
-      if(vid.ended||vid.currentTime>=DISSOLVE_AT){ startDissolve(); return; }
+      if(vid.ended || vid.currentTime>=dissolveAt()){ startDissolve(); return; }
       raf=requestAnimationFrame(watch);
-    }
-    vid.addEventListener('ended',isDesktop ? finishDesktopIntro : startDissolve);
+    };
+    vid.addEventListener('ended',startDissolve);
     vid.addEventListener('error',finishIntro);
-    skip.addEventListener('click',function(){ cancelAnimationFrame(raf); finishIntro(); });
+    skip.addEventListener('click',finishIntro);
     d.addEventListener('keydown',function(e){ if(e.key==='Escape') finishIntro(); });
     var pr=vid.play();
-    if(pr && pr.then){
-      pr.then(function(){ raf=requestAnimationFrame(watch); }).catch(finishIntro);
-    } else { raf=requestAnimationFrame(watch); }
-    /* segurança: nunca prender o visitante na abertura */
-    setTimeout(finishIntro,15000);
+    if(pr && pr.then){ pr.then(function(){ raf=requestAnimationFrame(watch); }).catch(finishIntro); }
+    else { raf=requestAnimationFrame(watch); }
+    setTimeout(finishIntro,15000); /* segurança: nunca prender o visitante */
   } else {
     root.classList.add('intro-reveal','intro-over');
   }
 
-  /* ===== Header ===== */
+/* ===== Header ===== */
   var header=d.getElementById('header');
   function onScrollHeader(){ header.classList.toggle('scrolled',window.scrollY>30); }
   onScrollHeader(); addEventListener('scroll',onScrollHeader,{passive:true});
